@@ -1,145 +1,115 @@
 import { useEffect, useState, useRef } from "react";
 import { GeoJSON, useMap } from "react-leaflet";
-import axios from "axios";
-import osmtogeojson from "osmtogeojson";
-import L from "leaflet";
+import "./MilitaryLayer.css"; // Importujemy style z pliku CSS
 
-// ---- TYPY ----
-// TODO: Dodano typy wojskowe zgodnie z poleceniem
-type MilitaryType = 
-  | "barracks" | "naval_base" | "airfield" | "training_area" 
-  | "range" | "primary" | "office" | "danger_area" 
-  | "shelter" | "bunker";
+type MilitaryType = "barracks" | "naval_base" | "airfield" | "training_area" | "range" | "primary" | "office" | "danger_area" | "shelter" | "bunker" | "all";
 
-type GeoJSONData = GeoJSON.FeatureCollection;
+const MILITARY_TYPES: MilitaryType[] = ["barracks", "naval_base", "airfield", "training_area", "range", "primary", "office", "danger_area", "shelter", "bunker"];
 
-// ---- LISTA TYPÓW ----
-const MILITARY_TYPES: MilitaryType[] = [
-  "barracks", "naval_base", "airfield", "training_area", 
-  "range", "primary", "office", "danger_area", "shelter", "bunker"
-];
-
-// ---- ETYKIETY (Tłumaczenia) ----
-// TODO: Dodano polskie tłumaczenia
-const MILITARY_LABELS: Record<MilitaryType, string> = {
+const MILITARY_LABELS: Record<string, string> = {
   barracks: "Koszary",
   naval_base: "Baza morska",
   airfield: "Lotnisko wojskowe",
-  training_area: "Obszar szkoleniowy",
-  range: "Poligon",
-  primary: "Główny obiekt",
-  office: "Biuro/Dowództwo",
+  training_area: "Poligon",
+  range: "Strzelnica",
+  primary: "Obiekt główny",
+  office: "Biuro",
   danger_area: "Strefa niebezpieczna",
   shelter: "Schron",
-  bunker: "Bunkier"
+  bunker: "Bunkier",
+  all: "Wszystkie warstwy"
 };
 
 export default function MilitaryOSMLayer() {
-  // TODO: Domyślnie ustawione na bazę morską
   const [militaryType, setMilitaryType] = useState<MilitaryType>("naval_base");
-  const [data, setData] = useState<GeoJSONData | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const layerRef = useRef<L.GeoJSON | null>(null);
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
   const map = useMap();
+  const layerRef = useRef<any>(null);
 
-  // ---- FUNKCJA POBIERANIA DANYCH ----
+  const [color, setColor] = useState("#ff0000");
+  const [weight, setWeight] = useState(6);
+  const [opacity, setOpacity] = useState(0.5);
+
   const fetchData = async (type: MilitaryType) => {
     setLoading(true);
-    setError(null);
     setData(null);
-
-    // Zapytanie do API Overpass - pobiera dane z OpenStreetMap dla Polski
-    const query = `
-      [out:json][timeout:60];
-      area["ISO3166-1"="PL"]->.a;
-      (
-        way["military"="${type}"](area.a);
-        relation["military"="${type}"](area.a);
-      );
-      out geom;
-    `;
-    const requestUrl = "https://overpass.kumi.systems/api/interpreter?data=" + encodeURIComponent(query);
-
+    
+   
+    const url = type === "all" ? "/data/naval_base.json" : `/data/${type}.json`; 
+    
     try {
-      // TODO: Wykorzystanie axios do pobrania danych
-      const res = await axios.get(requestUrl);
-      // TODO: Konwersja danych z OSM na GeoJSON
-      const geojson = osmtogeojson(res.data) as GeoJSONData;
-      setData(geojson);
-    } catch (e) {
-      console.error("Błąd Overpass:", e);
-      setError("Nie udało się pobrać danych.");
+      const result = await fetch(url);
+      if (result.ok) {
+        const geojson = await result.json();
+        setData(geojson);
+      }
+    } catch (error) {
+      console.error("Błąd ładowania:", error);
     } finally {
       setLoading(false);
     }
   };
 
-  // Pobieraj dane za każdym razem, gdy zmienisz typ przyciskiem
-  useEffect(() => {
-    fetchData(militaryType);
-  }, [militaryType]);
+  useEffect(() => { fetchData(militaryType); }, [militaryType]);
 
-  // TODO: Automatyczne dopasowanie widoku mapy do znalezionych obiektów
   useEffect(() => {
-    if (!data || !layerRef.current) return;
-    const bounds = layerRef.current.getBounds();
-    if (bounds.isValid()) {
-      map.fitBounds(bounds, { animate: true });
+    if (data && layerRef.current) {
+      const bounds = layerRef.current.getBounds();
+      if (bounds.isValid()) map.fitBounds(bounds);
     }
-  }, [data, map]);
+  }, [data]);
 
   return (
     <>
-      {/* ---- LOADER (Pasek ładowania) ---- */}
-      {loading && (
-        <div style={{
-          position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh",
-          background: "rgba(0,0,0,0.6)", zIndex: 99999, display: "flex",
-          alignItems: "center", justifyContent: "center", color: "white",
-          fontSize: "20px", fontWeight: "bold"
-        }}>
-          Szukam obiektów: {MILITARY_LABELS[militaryType]}...
-        </div>
-      )}
-
-      {/* ---- PANEL Z PRZYCISKAMI ---- */}
-      <div style={{
-        position: "absolute", top: "20px", left: "60px", zIndex: 9999,
-        background: "rgba(255,255,255,0.9)", padding: "10px", borderRadius: "8px",
-        boxShadow: "0 2px 6px rgba(0,0,0,0.3)", maxWidth: "300px"
-      }}>
-        <div style={{ fontWeight: "bold", marginBottom: "8px" }}>Wybierz typ obiektów:</div>
+      {/* PANEL PRZYCISKÓW (Zadanie nr 3) */}
+      <div className="controls-panel">
+        <strong>Typ obiektu:</strong>
         {MILITARY_TYPES.map((type) => (
-          <button
-            key={type}
-            title={`Kliknij, aby zobaczyć: ${MILITARY_LABELS[type]}`}
-            onClick={() => setMilitaryType(type)}
-            style={{
-              margin: "2px", padding: "5px 8px", borderRadius: "4px", border: "1px solid #333",
-              background: type === militaryType ? "#c62828" : "#fff",
-              color: type === militaryType ? "#fff" : "#000",
-              cursor: "pointer", fontSize: "12px"
-            }}
-          >
+          <button key={type} onClick={() => setMilitaryType(type)} style={{ background: militaryType === type ? color : "#eee" }}>
             {MILITARY_LABELS[type]}
           </button>
         ))}
-        {error && <div style={{ color: "red", marginTop: "5px", fontSize: "11px" }}>{error}</div>}
+        {/* Przycisk Pokaż wszystkie (Zadanie nr 3) */}
+        <button onClick={() => setMilitaryType("all")} style={{ background: militaryType === "all" ? "gold" : "#eee", marginTop: "10px", fontWeight: "bold" }}>
+          Pokaż wszystkie warstwy naraz
+        </button>
       </div>
 
-      {/* ---- WARSTWA MAPY (Czerwone obszary) ---- */}
+      {/* LEGENDA (Zadanie nr 1) */}
+      <div className="legend-panel">
+        <h3 style={{ margin: "0 0 10px 0" }}>Legenda</h3>
+        <p><strong>Typ:</strong> {MILITARY_LABELS[militaryType]}</p>
+        <p><strong>Liczba obiektów:</strong> {data ? data.features.length : 0}</p>
+      </div>
+
+      {/* ZMIANA STYLU (Zadanie nr 2) */}
+      <div className="style-panel">
+        <strong>Styl warstwy</strong>
+        <div className="style-input-group">
+          <label>Kolor:</label>
+          <input type="color" value={color} onChange={(e) => setColor(e.target.value)} />
+        </div>
+        <div className="style-input-group">
+          <label>Grubość: {weight}</label>
+          <input type="range" min="1" max="20" value={weight} onChange={(e) => setWeight(parseInt(e.target.value))} />
+        </div>
+        <div className="style-input-group">
+          <label>Przezroczystość: {opacity}</label>
+          <input type="range" min="0" max="1" step="0.1" value={opacity} onChange={(e) => setOpacity(parseFloat(e.target.value))} />
+        </div>
+      </div>
+
       {data && (
         <GeoJSON
-          key={militaryType}
+          key={`${militaryType}-${color}-${weight}-${opacity}`} 
           data={data}
           ref={layerRef}
           style={() => ({
-            color: "#ff0000",
-            weight: 3,
-            fillColor: "#ff0000",
-            fillOpacity: 0.3,
+            color: color,
+            weight: weight,
+            fillColor: color,
+            fillOpacity: opacity,
           })}
         />
       )}

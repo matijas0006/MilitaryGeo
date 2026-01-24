@@ -1,0 +1,48 @@
+/* Styl dla legendy (lewy dolny róg) */
+.legend-panel {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  z-index: 1000;
+  background: white;
+  padding: 15px;
+  border-radius: 8px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.3);
+  color: black;
+  min-width: 150px;
+}
+
+/* Styl dla suwaków (prawy dolny róg) */
+.style-panel {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  z-index: 1000;
+  background: white;
+  padding: 15px;
+  border-radius: 8px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: black;
+}
+
+/* Panel przycisków na górze */
+.controls-panel {
+  position: absolute;
+  top: 60px;
+  right: 10px;
+  z-index: 1000;
+  background: rgba(128, 128, 128, 0.9);
+  padding: 10px;
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.style-input-group {
+  display: flex;
+  flex-direction: column;
+}
